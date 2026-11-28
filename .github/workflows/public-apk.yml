@@ -1,0 +1,132 @@
+name: LyricLab APK - Public Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lyriclab-public-apk
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: for f in src/*.js; do node --check "$f" || exit 1; done
+      - run: node --test tests/*.test.cjs
+  configuration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secret presence only
+        env:
+          SOURCE_TOKEN: ${{ secrets.LYRICLAB_PRIVATE_SOURCE_TOKEN }}
+          KEYSTORE_B64: ${{ secrets.LYRICLAB_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.LYRICLAB_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.LYRICLAB_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LYRICLAB_KEY_ALIAS }}
+        run: |
+          set -eu
+          missing=0
+          for name in SOURCE_TOKEN KEYSTORE_B64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "::error::Missing configuration: $name"; missing=1; fi
+          done
+          test "$missing" = 0
+  signed-apk:
+    needs: [regression, configuration]
+    if: github.repository == 'efgjfmanoh-del/LyricLab-EFG-Public-Build' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: public
+      - name: Checkout private base at pinned commit (read only)
+        uses: actions/checkout@v4
+        with:
+          repository: efgjfmanoh-del/LyricLab-EFG-APK-Oficial-
+          ref: 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
+          token: ${{ secrets.LYRICLAB_PRIVATE_SOURCE_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
+          path: private-base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Overlay reviewed public modules
+        run: |
+          set -eu
+          test "$(git -C private-base rev-parse HEAD)" = 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
+          for f in beat-analysis.js beat-model.js beat-worker.js beat-ui.js; do
+            cp "public/src/$f" "private-base/app/src/main/assets/$f"
+          done
+          cp public/tests/beat-ruler.test.cjs public/tests/beat-handoff.test.cjs private-base/tests/
+          grep -F "versionCode 48" private-base/app/build.gradle >/dev/null
+          grep -F "versionName '2.1.0'" private-base/app/build.gradle >/dev/null
+      - name: Full regression and debug compilation
+        working-directory: private-base
+        run: |
+          set -eu
+          if ! bash ../public/ci/regression-private.sh >"$RUNNER_TEMP/private-regression.log" 2>&1; then
+            echo "::error::Private regression or debug compilation failed; detailed logs not exposed in public CI."
+            exit 1
+          fi
+          echo "Full regression and debug APK checks passed."
+      - name: Build release without signing secrets in environment
+        working-directory: private-base
+        run: |
+          set -eu
+          if ! gradle assembleRelease --no-daemon >"$RUNNER_TEMP/private-release.log" 2>&1; then
+            echo "::error::Release compilation failed; private logs not exposed."
+            exit 1
+          fi
+      - name: Sign and verify against stable certificate
+        env:
+          KEYSTORE_B64: ${{ secrets.LYRICLAB_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.LYRICLAB_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.LYRICLAB_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LYRICLAB_KEY_ALIAS }}
+        run: |
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/lyriclab.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          mkdir -p "$RUNNER_TEMP/verified-apk"
+          "$tools/zipalign" -f 4 private-base/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$RUNNER_TEMP/verified-apk/LyricLab.apk" "$RUNNER_TEMP/aligned.apk"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/stable.apk" https://github.com/efgjfmanoh-del/LyricLab-EFG-Updates/releases/download/v2.0.4/LyricLab.apk
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/stable.apk" > "$RUNNER_TEMP/stable-cert"
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/verified-apk/LyricLab.apk" > "$RUNNER_TEMP/candidate-cert"
+          grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/stable-cert" | sort > "$RUNNER_TEMP/stable-digest"
+          grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/candidate-cert" | sort > "$RUNNER_TEMP/candidate-digest"
+          test -s "$RUNNER_TEMP/stable-digest"
+          diff -u "$RUNNER_TEMP/stable-digest" "$RUNNER_TEMP/candidate-digest"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/verified-apk/LyricLab.apk" | grep -F "package: name='com.lyriclab.efg' versionCode='48' versionName='2.1.0'"
+          cd "$RUNNER_TEMP/verified-apk"
+          sha256sum LyricLab.apk > LyricLab.apk.sha256
+          printf 'public_sha=%s\nprivate_base=%s\n' "$GITHUB_SHA" 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9' > provenance.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LyricLab-2.1.0-signed-QA
+          path: ${{ runner.temp }}/verified-apk/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove private build material
+        if: always()
+        run: rm -rf private-base "$RUNNER_TEMP/private-regression.log" "$RUNNER_TEMP/private-release.log" "$RUNNER_TEMP/aligned.apk" "$RUNNER_TEMP/lyriclab.jks"
