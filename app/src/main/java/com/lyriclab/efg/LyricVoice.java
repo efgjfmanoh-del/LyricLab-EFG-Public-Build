@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.RecognitionListener;
+import android.speech.RecognitionPart;
+import org.json.JSONArray;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.webkit.JavascriptInterface;
@@ -26,6 +28,7 @@ public final class LyricVoice {
     private boolean active, listening, finishing, awaitingPermission, closed;
     private int epoch, session, failures;
     private String partial="";
+    private boolean timing;
     public LyricVoice(Activity a,WebView w){activity=a;web=w;}
     private boolean localPage(){return !closed&&!activity.isFinishing()&&HOME.equals(web.getUrl());}
     private boolean supported(){return Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(activity);}
@@ -33,20 +36,26 @@ public final class LyricVoice {
         if(!localPage())return;
         try{
             JSONObject o=new JSONObject().put("type",type).put("text",value==null?"":value).put("session",session);
-            web.evaluateJavascript("window.lyricVoiceEvent&&window.lyricVoiceEvent("+JSONObject.quote(o.toString())+")",null);
+            String cb=timing?"lyricWordEvent":"lyricVoiceEvent";
+            web.evaluateJavascript("window."+cb+"&&window."+cb+"("+JSONObject.quote(o.toString())+")",null);
         }catch(Exception ignored){}
     }
     private Intent request(){
-        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+        if(timing&&Build.VERSION.SDK_INT>=34)intent.putExtra(RecognizerIntent.EXTRA_REQUEST_WORD_TIMING,true);
+        return intent;
     }
-    @JavascriptInterface public void start(int id){activity.runOnUiThread(()->{
+    @JavascriptInterface public void start(int id){startMode(id,false);}
+    @JavascriptInterface public void startTiming(int id){startMode(id,true);}
+    private void startMode(int id,boolean timed){activity.runOnUiThread(()->{
         if(!localPage())return;
-        cancelInternal(false);session=id;failures=0;
+        cancelInternal(false);timing=timed;session=id;failures=0;
+        if(timing&&Build.VERSION.SDK_INT<34){send("error","Horários de palavras requerem Android 14 ou superior.");return;}
         if(!supported()){send("error","Reconhecimento local indisponível. É necessário Android 12 ou superior com serviço de voz local compatível.");return;}
         if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             awaitingPermission=true;send("permission","Autorize o microfone para ditar.");
@@ -74,6 +83,7 @@ public final class LyricVoice {
                 @Override public void onPartialResults(Bundle b){if(valid()){partial=best(b);send("partial",partial);}}
                 @Override public void onResults(Bundle b){
                     if(!valid())return;listening=false;String text=best(b);partial="";
+                    if(timing){sendParts(b);cancelInternal(true);return;}
                     if(!text.isEmpty()){failures=0;send("final",text);}
                     if(finishing){cancelInternal(true);return;}
                     restart(token,350);
@@ -81,6 +91,7 @@ public final class LyricVoice {
                 @Override public void onError(int error){
                     if(!valid())return;listening=false;
                     if(finishing){if(!partial.isEmpty())send("unconfirmed",partial);cancelInternal(true);return;}
+                    if(timing){cancelInternal(false);send("error","Reconhecimento temporal interrompido (código "+error+"). Retome na agulha.");return;}
                     if(error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT||error==SpeechRecognizer.ERROR_RECOGNIZER_BUSY){
                         if(!partial.isEmpty())send("unconfirmed",partial);partial="";
                         if(++failures<=3){send("waiting","Faça uma pausa e continue falando.");restart(token,700);return;}
@@ -93,6 +104,16 @@ public final class LyricVoice {
             });
             listen();
         }catch(Exception e){cancelInternal(false);send("error","Não foi possível iniciar o reconhecimento local.");}
+    }
+    private void sendParts(Bundle b){
+        if(Build.VERSION.SDK_INT<34||b==null){send("error","O serviço não retornou horários de palavras.");return;}
+        try {
+            ArrayList<RecognitionPart> parts=b.getParcelableArrayList(SpeechRecognizer.RECOGNITION_PARTS,RecognitionPart.class);
+            if(parts==null||parts.isEmpty()){send("error","O serviço de voz não retornou horários de palavras.");return;}
+            JSONArray out=new JSONArray();
+            for(RecognitionPart part:parts){out.put(new JSONObject().put("text",part.getRawText()).put("ms",part.getTimestampMillis()));}
+            send("parts",out.toString());
+        }catch(Exception e){send("error","Horários de palavras indisponíveis neste serviço.");}
     }
     private String best(Bundle b){if(b==null)return "";ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);return a==null||a.isEmpty()||a.get(0)==null?"":a.get(0).trim();}
     private void restart(int token,long delay){handler.postDelayed(()->{if(token==epoch&&active&&!finishing&&localPage())listen();},delay);}
@@ -112,6 +133,7 @@ public final class LyricVoice {
     @JavascriptInterface public void cancel(int id){activity.runOnUiThread(()->{if(id==session)cancelInternal(true);});}
     @JavascriptInterface public void prepareLanguage(){activity.runOnUiThread(()->{
         if(!localPage()||active||finishing||awaitingPermission)return;
+        timing=false;
         if(Build.VERSION.SDK_INT<33||!supported()){send("model","Prepare o português brasileiro nas configurações do reconhecimento de voz do Android.");return;}
         SpeechRecognizer model=null;
         try{model=SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);model.triggerModelDownload(request());

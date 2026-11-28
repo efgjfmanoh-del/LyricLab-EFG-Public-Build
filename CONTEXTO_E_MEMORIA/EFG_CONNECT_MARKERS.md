@@ -9,3 +9,6 @@ blockPlacements opcional no manifest: [{key,label,startSeconds,locked,confirmed,
 
 ## QA 2.1.7 — intervalos vocais
 vocalLines opcional: [{line,text,startSeconds,endSeconds,source,locked}]; line índice zero-based em freeLyrics, texto literal de uma linha, start/end absolutos em segundos (1 ms armazenado), 0<=start<end<=duration, não sobrepor intervalos, source manual ou voice (atividade vocal revisada), locked boolean. Independente de blockPlacements; não confundir tempo de bloco com início vocal. Somente intervalos válidos são exportados. Preservar marcações na transferência e no retorno; não transportar gravação de ensaio nesta extensão. Reconhecimento semântico de canto ainda não implementado.
+
+## QA 2.1.8
+wordTimings opcional: [{line,word,text,lineText,startSeconds,source}], índices zero-based da linha em freeLyrics e token não branco dentro da linha, snapshot literal. Início absoluto em segundos, fonte manual ou recognition (estimativa do reconhecimento local); não inferir fim. Preservar ao importar e devolver, sem sobrescrever checkpoints automaticamente.
