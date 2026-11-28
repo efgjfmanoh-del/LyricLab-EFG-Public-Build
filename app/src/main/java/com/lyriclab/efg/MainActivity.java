@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
         }, "LyricDoc");
 
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) { if (vocalFile != null) vocalFile.page(url); super.onPageFinished(view,url); }
+            @Override public void onPageFinished(WebView view, String url) { if (vocalFile != null) vocalFile.page(url); if(connectBridge!=null)connectBridge.notifyReturn(); super.onPageFinished(view,url); }
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri u=request.getUrl();
@@ -264,6 +264,7 @@ public class MainActivity extends Activity {
         // Reload local document rather than restore a stale browser viewport/scale.
         // Compositions and preferences remain in persistent local storage.
         web.loadUrl(HOME);
+        if(connectBridge!=null)connectBridge.receive(getIntent());
     }
 
     @Override
@@ -346,9 +347,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(connectBridge!=null)connectBridge.receive(intent);}
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (updater != null) updater.resume();
+        if(connectBridge!=null)connectBridge.notifyReturn();
     }
 
     @Override

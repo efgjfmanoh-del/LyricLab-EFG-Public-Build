@@ -25,6 +25,8 @@ public final class EfgConnectBridge {
     private final Activity activity; private final WebView web; private final File directory;
     private JSONObject manifest; private File staging; private OutputStream output; private MessageDigest digest; private long expected,written;
     private volatile boolean closed=false;
+    private boolean receiving=false;private android.app.PendingIntent returnAck;private final Object returnLock=new Object();
+    private File pending(){return new File(activity.getFilesDir(),"efg-return-pending.json");}
     EfgConnectBridge(Activity a,WebView w){activity=a;web=w;directory=new File(a.getCacheDir(),"efg-connect");}
     @JavascriptInterface public String sourcePackage(){return activity.getPackageName();}
     private static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte v:b)s.append(String.format(java.util.Locale.ROOT,"%02x",v&255));return s.toString();}
@@ -71,13 +73,31 @@ public final class EfgConnectBridge {
             }
             project=new File(directory,UUID.randomUUID()+".efgproject");if(!tmp.renameTo(project))throw new IOException("Falha ao concluir pacote.");
             checkStudio();final Uri uri=FileProvider.getUriForFile(activity,activity.getPackageName()+".connect",project);
-            final File sendFile=project;activity.runOnUiThread(()->{
+            final File sendFile=project;final String transfer=manifest.getString("transferId");activity.runOnUiThread(()->{
                 if(closed||activity.isFinishing()||!"https://appassets.androidplatform.net/assets/index.html".equals(web.getUrl())){sendFile.delete();return;}
-                try{Intent i=new Intent(ACTION).setPackage(STUDIO).setDataAndType(uri,MIME).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.setClipData(ClipData.newRawUri("EFG Connect",uri));activity.startActivity(i);}
+                try{Intent i=new Intent(ACTION).setPackage(STUDIO).setDataAndType(uri,MIME).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.setClipData(ClipData.newRawUri("EFG Connect",uri));i.putExtra(ConnectReturn.ACK,ConnectReturn.receipt(activity,transfer));activity.startActivity(i);}
                 catch(Exception e){sendFile.delete();android.widget.Toast.makeText(activity,"Não foi possível abrir EFG Studio. Verifique a versão.",android.widget.Toast.LENGTH_LONG).show();}
             });cleanup();return "ok";
         }catch(Exception e){if(tmp!=null)tmp.delete();if(project!=null)project.delete();cleanup();return e.getMessage()==null?"Envio não concluído.":e.getMessage();}
     }
     @JavascriptInterface public synchronized void abort(){cleanup();}
+    @JavascriptInterface public boolean receipt(String transfer){return activity.getSharedPreferences("connectReceipts",0).getBoolean(transfer,false);}
+    @JavascriptInterface public String pendingReturn(){synchronized(returnLock){try{File f=pending();if(!f.isFile()||f.length()>ConnectReturn.META)return "";try(InputStream in=new FileInputStream(f)){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return out.toString("UTF-8");}}catch(Exception e){return "";}}}
+    @JavascriptInterface public String acceptReturn(String transfer){synchronized(returnLock){try{JSONObject o=new JSONObject(pendingReturn());if(!transfer.equals(o.getString("transferId")))return "Revisão divergente";if(!pending().delete())return "Não foi possível finalizar a revisão";if(returnAck!=null){try{returnAck.send();}catch(Exception ignored){}returnAck=null;}return "ok";}catch(Exception e){return "Revisão indisponível";}}}
+    void notifyReturn(){activity.runOnUiThread(()->{if(!closed&&"https://appassets.androidplatform.net/assets/index.html".equals(web.getUrl()))web.evaluateJavascript("window.LyricConnect?.reviewReturn?.()",null);});}
+    void receive(Intent i){
+     if(i==null||!ACTION.equals(i.getAction())||!MIME.equals(i.getType()))return;
+     Uri uri=i.getData();if(uri==null||!"content".equals(uri.getScheme())||!"com.efg.studio.connect".equals(uri.getAuthority())||!ConnectReturn.trusted(activity,STUDIO))return;
+     android.content.pm.ProviderInfo provider=activity.getPackageManager().resolveContentProvider(uri.getAuthority(),0);
+     if(provider==null||!STUDIO.equals(provider.packageName))return;
+     synchronized(returnLock){if(receiving||pending().exists()){notifyReturn();return;}receiving=true;}
+     final android.app.PendingIntent ack=ConnectReturn.ack(activity,i);
+     new Thread(()->{File temp=null;try{
+      JSONObject o;try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Pacote indisponível");o=ConnectReturn.read(in);}
+      temp=File.createTempFile("efg-return-",".part",activity.getFilesDir());try(FileOutputStream out=new FileOutputStream(temp)){out.write(o.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));out.getFD().sync();}
+      synchronized(returnLock){if(!temp.renameTo(pending()))throw new IOException("Falha ao guardar revisão");returnAck=ack;}notifyReturn();
+     }catch(Exception e){if(temp!=null)temp.delete();activity.runOnUiThread(()->android.widget.Toast.makeText(activity,"Retorno EFG Connect: "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show());}
+     finally{synchronized(returnLock){receiving=false;}}},"EFG-return").start();
+    }
     synchronized void close(){closed=true;cleanup();}
 }

@@ -21,3 +21,6 @@ Importação de voz isolada em armazenamento local, sem adicionar novo beat. Rec
 
 ## QA 2.1.11
 wordTimings pode incluir endSeconds e confidence reportados pelo motor, sem inferir duração. Estruturas por seleção reindexam a letra canônica preservando relógios absolutos. Refrões cor comum, versos cores distintas. Delimitador [Letra livre] interno deixa texto restante sem cartão.
+
+## QA 2.1.14 — retorno e recibo de importação
+Recibo one-shot imutável emitido somente após commit local, fonte/destino certificados QA. Retorno .efgproject v1 do Studio revalida ZIP, hash e instrumental já armazenado no projeto de origem. Revisão pai e fingerprint da composição enviada protegem contra conflito; revisão conflitante permanece pendente sem sobrescrever. Confirmação explícita, backup da letra/metadados anteriores, importação de horários e cadeados; arquivos vocais locais permanecem inalterados. Se o processo morrer antes de confirmar, o manifesto pendente fica guardado; recibo pode precisar de nova transferência. Revisões enviadas antes de 2.1.14 precisam ser reenviadas para gerar fingerprint. Validação Android real ainda pendente.
