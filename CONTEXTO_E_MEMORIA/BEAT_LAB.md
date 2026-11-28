@@ -3,5 +3,5 @@ Motor heurístico local, waveform de áudio, grade, ajustes ½/2× BPM e início
 
 Destaque vermelho de reprodução e exportação com timestamps, ordem e seções sem texto. Contrato futuro em EFG_STUDIO_HANDOFF.md; sem transporte Android nesta rodada.
 
-## Correção de fluxo
-Somente CI público para 2.1.0 enquanto franquia privada estiver esgotada. Workflow APK com checkout privado fixo e somente leitura, overlay, regressão integral, assinatura e comparação de certificado. Nenhuma publicação automática. Configuração de secrets e execução pendentes.
+## Correção de segurança do fluxo
+Conferido Colheita público (705a42ce e estado 7a151d3): HTML5 separado, pacote e chave QA exclusivos, sem chave de produção nem acesso ao privado. Workflow anterior public-apk.yml retirado antes de cadastrar secrets; não houve APK produzido. Continuar desenvolvimento e testes públicos. Escolha de pacote QA separado ou atualização do APK oficial mantendo chave privada depende da decisão sobre compatibilidade e dados. Nenhuma publicação.

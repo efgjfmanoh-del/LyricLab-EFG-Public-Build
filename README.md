@@ -3,5 +3,6 @@ Prévia pública independente. Servir via HTTP local ou hospedagem estática; fi
 
 Forma de onda, ajustes de BPM, marcação manual do início e seções. O JSON não inclui o áudio. A precisão de beats reais e a interface móvel não estão homologadas.
 
+
 ## APK Android
-Workflow `public-apk.yml` compila candidato assinado com fonte privada temporária. Consulte `CONTEXTO_E_MEMORIA/PUBLIC_APK.md` para pré-requisitos, proteção e gate. Não confundir preview HTML com APK.
+A compilação pública deve seguir a separação de assinatura e código do Colheita Vitural Teste. Não configurar a assinatura oficial nem o token de leitura da base privada neste repositório. Consulte CONTEXTO_E_MEMORIA/PUBLIC_APK.md. Preview e regressão web continuam disponíveis.
