@@ -43,9 +43,15 @@ public final class VocalFileBridge {
         catch(Exception e){running=false;cleanup();return "Não foi possível iniciar a análise.";}
     }
     private void check() throws IOException{if(cancelled||closed||!local||Thread.currentThread().isInterrupted())throw new IOException("cancelled");}
+    private static boolean validModel(File dir){
+        for(String file:new String[]{"final.mdl","mfcc.conf","HCLr.fst","Gr.fst","disambig_tid.int","word_boundary.int"}){
+            File f=new File(dir,file);if(!f.isFile()||f.length()==0)return false;
+        }
+        return true;
+    }
     private File model() throws IOException{
         File dest=new File(activity.getFilesDir(),"vosk-pt-0.3-verified"),done=new File(dest,".complete");
-        if(done.isFile()&&new File(dest,"am/final.mdl").isFile())return dest;
+        if(done.isFile()&&validModel(dest))return dest;
         delete(dest);if(!dest.mkdirs())throw new IOException("model dir");
         long total=0;
         try(ZipInputStream zip=new ZipInputStream(activity.getAssets().open("vosk-model-small-pt-0.3.zip"))){
@@ -55,7 +61,7 @@ public final class VocalFileBridge {
                 File parent=out.getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())throw new IOException("model parent");
                 try(OutputStream f=new BufferedOutputStream(new FileOutputStream(out))){int n;while((n=zip.read(buf))!=-1){check();total+=n;if(total>200L*1024*1024)throw new IOException("model size");f.write(buf,0,n);}}
             }
-            if(!new File(dest,"am/final.mdl").isFile()||!done.createNewFile())throw new IOException("model incomplete");
+            if(!validModel(dest)||!done.createNewFile())throw new IOException("model incomplete");
             return dest;
         }catch(IOException e){delete(dest);throw e;}
     }
