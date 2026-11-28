@@ -19,6 +19,7 @@ jobs:
       - run: for f in src/*.js; do node --check "$f" || exit 1; done
       - run: node --test tests/beat-analysis.test.cjs tests/beat-model.test.cjs tests/beat-ruler.test.cjs tests/beat-handoff.test.cjs
       - run: python3 android-test/test-qa-contract.py
+      - run: python3 android-test/check_connect_providers.py
   configuration:
     runs-on: ubuntu-latest
     steps:
@@ -62,6 +63,7 @@ jobs:
           set -eu
           python3 android-test/patch-full-qa.py .
           gradle --no-daemon assembleRelease
+          python3 android-test/check_connect_providers.py app/build/outputs/apk/release/app-release-unsigned.apk
           python3 - <<'PY'
           import pathlib,zipfile,json
           root=pathlib.Path('app/src/main/assets')
@@ -118,9 +120,10 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify --verbose --print-certs qa/LyricLab-QA.apk > qa/signature.txt
           "$tools/aapt" dump badging qa/LyricLab-QA.apk > qa/badging.txt
+          python3 android-test/check_connect_providers.py qa/LyricLab-QA.apk
           (cd qa && sha256sum LyricLab-QA.apk > SHA256SUMS.txt)
           python3 android-test/qa-manifest.py qa
-          jq -e '.versionCode == 117 and .versionName == "2.1.16"' qa/update.json >/dev/null
+          jq -e '.versionCode == 118 and .versionName == "2.1.17"' qa/update.json >/dev/null
           printf '%s\n' "$GITHUB_SHA" > qa/COMMIT
       - uses: actions/upload-artifact@v4
         with:

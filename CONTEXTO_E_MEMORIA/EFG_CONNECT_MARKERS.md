@@ -28,3 +28,6 @@ Recibo one-shot imutável emitido somente após commit local, fonte/destino cert
 QA 2.1.15: persistir fingerprint antes de abrir destino; ACK antigo não deve rebaixar revisão após retorno. Teste de snapshot e regressão integral.
 
 QA 2.1.16 — revisão base atualizada somente em retorno confirmado; fingerprint recalculado sobre composição efetivamente aplicada para permitir sucessivas revisões do Studio sem sobrescrever alterações posteriores. Canal QA, validação física pendente.
+
+
+2.1.17 QA — correção de regressão física EFG Connect (captura Android 28/11/2026 03:29:50): authority com.lyriclab.efg.qa.connect não corresponde ao provider .updates. Ambos os apps declaravam duas instâncias da mesma classe androidx.core.content.FileProvider, que compartilham identidade de componente Android; a resolução de provider podia devolver metadados/authority da atualização. Classes UpdateFileProvider e ConnectFileProvider distintas, authorities, caminhos, pacotes e certificados preservados. Regressão negativa reproduz a identidade duplicada e rejeita; gates conferem manifest fonte e manifest binário de APK (inclusive assinado), authorities, classes privadas, grant temporário e recursos de caminhos distintos. Teste físico ida/volta ainda necessário. Sem alterações em gravações/projetos/DSP/protocolo.

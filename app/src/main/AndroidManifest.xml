@@ -21,13 +21,13 @@
         android:usesCleartextTraffic="false">
 
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="com.lyriclab.efg.UpdateFileProvider"
             android:authorities="${applicationId}.updates"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.connect" android:exported="false" android:grantUriPermissions="true">
+        <provider android:name="com.lyriclab.efg.ConnectFileProvider" android:authorities="${applicationId}.connect" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/connect_paths" />
         </provider>
         <receiver android:name=".ConnectReceiptReceiver" android:exported="false"/>
