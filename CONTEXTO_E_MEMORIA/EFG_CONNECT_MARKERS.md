@@ -18,3 +18,6 @@ lineStarts opcional [{line,text,startSeconds}] para linhas com início explícit
 
 ## QA 2.1.10
 Importação de voz isolada em armazenamento local, sem adicionar novo beat. Reconhecimento de arquivo por Vosk gera wordTimings/lineStarts/vocalLines já existentes; resultado revisado e aplicado sem sobrescrever horários anteriores. Edição direta no cartão conserva intervalos e cadeados; palavras modificadas precisam de nova sincronização. Arquivo de voz fica no Estúdio como gravação, não é transmitido pelo contrato v1.
+
+## QA 2.1.11
+wordTimings pode incluir endSeconds e confidence reportados pelo motor, sem inferir duração. Estruturas por seleção reindexam a letra canônica preservando relógios absolutos. Refrões cor comum, versos cores distintas. Delimitador [Letra livre] interno deixa texto restante sem cartão.

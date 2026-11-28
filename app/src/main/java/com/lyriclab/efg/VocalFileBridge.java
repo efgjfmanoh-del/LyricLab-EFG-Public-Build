@@ -24,18 +24,24 @@ public final class VocalFileBridge {
     private File pcm;
     private OutputStream output;
     private boolean running=false;
+    private String grammar=null;
     public VocalFileBridge(Activity a,WebView w){activity=a;web=w;}
     public void page(String url){local=HOME.equals(url);if(!local)cancelAll();}
     private boolean allowed(){return local&&!closed;}
     @JavascriptInterface public synchronized String begin(int id,int size){
         if(!allowed()||running||output!=null||size<=0||size>MAX||(size&1)!=0)return "Arquivo de voz inválido ou análise em andamento.";
-        try{session=id;expected=size;written=0;cancelled=false;pcm=File.createTempFile("vocal-", ".pcm",activity.getCacheDir());output=new BufferedOutputStream(new FileOutputStream(pcm));return "ok";}
+        try{session=id;expected=size;written=0;cancelled=false;grammar=null;pcm=File.createTempFile("vocal-", ".pcm",activity.getCacheDir());output=new BufferedOutputStream(new FileOutputStream(pcm));return "ok";}
         catch(Exception e){cleanup();return "Não foi possível preparar o arquivo de voz.";}
     }
     @JavascriptInterface public synchronized String append(int id,String chunk){
         if(!allowed()||id!=session||output==null||cancelled||chunk==null||chunk.length()>180000)return "Análise interrompida.";
         try{byte[] bytes=Base64.decode(chunk,Base64.DEFAULT);if(bytes.length==0||written+bytes.length>expected)throw new IOException("size");output.write(bytes);written+=bytes.length;return "ok";}
         catch(Exception e){cleanup();return "Falha ao receber a voz.";}
+    }
+    @JavascriptInterface public synchronized String guide(int id,String json){
+        if(!allowed()||id!=session||output==null||json==null||json.length()>40000)return "ok";
+        try{JSONArray phrases=new JSONArray(json);if(phrases.length()>1&&phrases.length()<=201)grammar=phrases.toString();}catch(Exception ignored){}
+        return "ok";
     }
     @JavascriptInterface public synchronized String finish(int id){
         if(!allowed()||id!=session||output==null||written!=expected)return "Áudio incompleto.";
@@ -69,14 +75,23 @@ public final class VocalFileBridge {
         JSONArray arr=new JSONObject(json).optJSONArray("result");if(arr==null)return;
         for(int i=0;i<arr.length();i++){JSONObject w=arr.getJSONObject(i);if(words.length()>=3000)throw new IOException("word limit");double start=w.getDouble("start"),end=w.getDouble("end");if(Double.isFinite(start)&&Double.isFinite(end)&&start>=0&&end>start)words.put(new JSONObject().put("text",w.getString("word")).put("ms",Math.round(start*1000)).put("endMs",Math.round(end*1000)).put("confidence",w.optDouble("conf",0)));}
     }
+    private JSONArray decode(int id,File file,Model m,String guide,String name) throws Exception{
+        JSONArray words=new JSONArray();
+        try(Recognizer r=guide==null?new Recognizer(m,16000.0f):new Recognizer(m,16000.0f,guide);InputStream in=new BufferedInputStream(new FileInputStream(file))){
+            r.setWords(true);byte[] buf=new byte[8000];int n;long read=0,last=0;
+            while((n=in.read(buf))!=-1){check();if(r.acceptWaveForm(buf,n))collect(words,r.getResult());read+=n;long percent=read*100/file.length();if(percent>=last+5){last=percent;send(id,"progress",name+" · "+percent+"%");}}
+            collect(words,r.getFinalResult());
+        }
+        return words;
+    }
     private void analyze(int id,File file){
-        try{send(id,"progress","Preparando reconhecimento local…");check();File model=model();check();JSONArray words=new JSONArray();
-            try(Model m=new Model(model.getAbsolutePath());Recognizer r=new Recognizer(m,16000.0f);InputStream in=new BufferedInputStream(new FileInputStream(file))){
-                r.setWords(true);byte[] buf=new byte[8000];int n;long read=0,last=0;
-                while((n=in.read(buf))!=-1){check();if(r.acceptWaveForm(buf,n))collect(words,r.getResult());read+=n;long percent=read*100/file.length();if(percent>=last+5){last=percent;send(id,"progress","Analisando voz · "+percent+"%");}}
-                collect(words,r.getFinalResult());
+        try{send(id,"progress","Preparando reconhecimento local…");check();File path=model();check();
+            JSONArray free,guided=new JSONArray();
+            try(Model m=new Model(path.getAbsolutePath())){
+                free=decode(id,file,m,null,"Reconhecendo voz");
+                if(grammar!=null){check();try{guided=decode(id,file,m,grammar,"Conferindo com a letra");}catch(Exception ignored){check();}}
             }
-            check();send(id,"result",words.toString());
+            check();send(id,"result",new JSONObject().put("free",free).put("guided",guided).toString());
         }catch(Throwable e){if(!cancelled&&!closed)send(id,"error","Não foi possível reconhecer o arquivo localmente. Confira o áudio e tente novamente.");}
         finally{synchronized(this){running=false;cleanup();}}
     }
