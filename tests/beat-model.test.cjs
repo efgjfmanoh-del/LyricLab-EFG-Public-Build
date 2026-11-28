@@ -1,0 +1,1 @@
+const assert=require('node:assert/strict');const test=require('node:test');const {waveform,rowCount}=require('../src/beat-model.js');test('onda e limites',()=>{assert.deepEqual(waveform(Float32Array.of(-.5,.2,1,-.2),2),[.5,1]);assert.equal(rowCount(60,140,0,4),35);assert.throws(()=>rowCount(1,140,2,4));assert.throws(()=>rowCount(900,300,0,1));});
