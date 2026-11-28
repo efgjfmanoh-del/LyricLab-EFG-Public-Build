@@ -6,3 +6,6 @@ A grade não determina o flow. bars pode conter todos os compassos vazios; freeL
 
 ## Extensão aditiva QA 2.1.6
 blockPlacements opcional no manifest: [{key,label,startSeconds,locked,confirmed,lyricRange:{firstLine,lastLine,text}}]. startSeconds absoluto em segundos, precisão milissegundo, locked boolean, confirmed boolean. Preservar bloqueios, não alterar início bloqueado durante ripple. confirmed=false é encaixe provisório, não início vocal confirmado. Não inventar duração a partir de altura do cartão. freeLyrics continua canônico; preservar campos desconhecidos. Aplicar somente às seções explicitamente identificadas. Recepção/retorno Studio ainda requer atualização e validação conjunta.
+
+## QA 2.1.7 — intervalos vocais
+vocalLines opcional: [{line,text,startSeconds,endSeconds,source,locked}]; line índice zero-based em freeLyrics, texto literal de uma linha, start/end absolutos em segundos (1 ms armazenado), 0<=start<end<=duration, não sobrepor intervalos, source manual ou voice (atividade vocal revisada), locked boolean. Independente de blockPlacements; não confundir tempo de bloco com início vocal. Somente intervalos válidos são exportados. Preservar marcações na transferência e no retorno; não transportar gravação de ensaio nesta extensão. Reconhecimento semântico de canto ainda não implementado.

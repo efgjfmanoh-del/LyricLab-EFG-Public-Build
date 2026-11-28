@@ -587,6 +587,7 @@ async function tkWrite(action){const d=await idb();try{await new Promise((ok,no)
 const tkPut=o=>tkWrite(store=>store.put(o)),tkDel=id=>tkWrite(store=>store.delete(id));
 let recStarting=false,recFinishing=false;
 async function rec(){
+ if(window.LyricBeatSync?.vocalBusy()){toast('Encerre o ensaio vocal primeiro.');return;}
  if(recStarting||recFinishing)return;
  if(rc){if(rc.state!=='inactive'){recFinishing=true;rc.stop()}return}
  if(!cur||$('#tx')?.readOnly||refImportBusy){toast('Encerre o ditado ou a importação antes de gravar.');return}if(mt||bt||pg){mt=false;bt=null;pg=null;sync()}document.querySelectorAll('#st audio').forEach(a=>a.pause());
@@ -2476,7 +2477,7 @@ function azo(k){azw=k;draw();window.scrollTo(0,0)}
 function fr(){const w=($('#tx').value.trim().split(/\s+/).pop()||'').replace(/[^A-Za-zÀ-ÿ]/g,'');if(!save()||!snap(1))return;mt=false;bt=null;pg=null;sync();rq=w;cur=null;tab='dic';ds='rimas';draw()}
 function nova(){return nw('','','',fc||'','')}
 function nw(t,x,n,c,m){if(!prepareSwitch())return false;let id=Date.now();while(lt.some(x=>x.id===id))id++;const l={id,t:t,x:x||'',n:n||'',d:Date.now(),c:c||fc||'',m:'',mt:m||''};lt.unshift(l);if(!S('ll',lt)){lt.shift();return false}cur=null;return op(l.id)}
-function sw(k){if(k!=='s'&&(rc||recStarting||recFinishing)){toast('Encerre a gravação antes de mudar de aba.');return}if(k!=='w'&&$('#tx')?.readOnly){toast('Encerre o ditado antes de mudar de aba.');return}et=k;['w','s','a','d'].forEach(x=>{const e=$('#p-'+x);if(e)e.style.display=x==k?'block':'none'});document.querySelectorAll('.et .chip').forEach(c=>{const active=c.dataset.k==k;c.classList.toggle('on',active);c.setAttribute('aria-pressed',String(active))});$('#ft').style.display=k=='w'?'flex':'none';if(k=='s')stDraw();window.LyricBeatSync?.tabChanged(k)}
+function sw(k){if(k!=='w'&&window.LyricBeatSync?.vocalBusy()){toast('Encerre o ensaio vocal antes de mudar de aba.');return;}if(k!=='s'&&(rc||recStarting||recFinishing)){toast('Encerre a gravação antes de mudar de aba.');return}if(k!=='w'&&$('#tx')?.readOnly){toast('Encerre o ditado antes de mudar de aba.');return}et=k;['w','s','a','d'].forEach(x=>{const e=$('#p-'+x);if(e)e.style.display=x==k?'block':'none'});document.querySelectorAll('.et .chip').forEach(c=>{const active=c.dataset.k==k;c.classList.toggle('on',active);c.setAttribute('aria-pressed',String(active))});$('#ft').style.display=k=='w'?'flex':'none';if(k=='s')stDraw();window.LyricBeatSync?.tabChanged(k)}
 function nv(){const ed=tab=='edit'&&cur,T={inicio:'LyricLab',edit:'Escrever',dic:'Dicionário',acad:'Academia',lab:'Laboratório',cfg:'Personalizar'};
 const lf=ed?`<button aria-label="Voltar" onclick="done()">${ic('back')}</button>`:tab=='edit'?`<button aria-label="Abrir menu" onclick="dw(1)">${ic('menu')}</button>`:tab=='cfg'?`<button aria-label="Voltar ao início" onclick="go('inicio')">${ic('back')}</button>`:'';
 $('#bar').classList.toggle('ll-brand-bar',tab==='inicio');$('#bar').innerHTML=lf+(tab==='inicio'?brandHeader():`<b>${ed?'Letra':T[tab]}</b>`)+(tab=='edit'&&!cur?`<button aria-label="Buscar letras" onclick="sr=!sr;draw()">${ic('search')}</button>`:'')+(ed?`<button aria-label="Apagar letra" onclick="del(${cur})">${ic('trash')}</button>`:tab!='cfg'?`<button aria-label="Personalizar interface" onclick="go('cfg')">${ic('gear')}</button>`:'');
