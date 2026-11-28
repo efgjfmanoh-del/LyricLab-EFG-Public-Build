@@ -1,0 +1,15 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const base='app/src/main/assets/';
+const h=fs.readFileSync(base+'index.html','utf8'),c=fs.readFileSync(base+'composition.js','utf8');
+for(const p of ['composition.js','diaro.js','updates.js'])new vm.Script(fs.readFileSync(base+p,'utf8'),{filename:p});
+for(const m of h.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1],{filename:'index-inline.js'});
+const core=h.slice(h.indexOf('const UW=()=>'),h.indexOf('ENT=buildEnt();',h.indexOf('const UW=()=>')));
+const mock="const L=(k,v)=>k==='uw'?[{w:'avó',c:'subst.',m:'definição pessoal'}]:v;const nm=w=>w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const DEFS=[['avó','subst.','avó materna'],['avô','subst.','avô paterno'],['avó','subst.','avó materna']];const DEFS2=[['avó','subst.','outro sentido']];const GIR=[],GLO=[],SYN=[],DIC=['avó','avô'],MAIS=[];";
+const lex=new Function(mock+core+';return buildEnt()')();
+assert.equal(lex.length,2);assert.equal(lex.find(x=>x.w==='avó').senses.length,3);assert.equal(lex.find(x=>x.w==='avó').m,'definição pessoal');
+const stats=c.slice(c.indexOf('function stats(v)'),c.indexOf('function numbering'));
+assert.deepEqual(new Function(stats+";return stats('[Verso]\nSol e mar\nLua\n\nVida')".replace(/\n/g,'\\n'))(),[3,2,5,27]);
+assert.deepEqual(new Function(stats+";return stats('')")(),[0,0,0,0]);
+const pack=c.slice(c.indexOf('const packs='),c.indexOf('function training'));
+assert.equal(new Function(pack+';return packs.length')(),7);
+console.log('OK: sintaxe, acentos, sentidos, deduplicação, dados pessoais simulados, estatísticas e sete packs.');

@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: for f in src/*.js; do node --check "$f" || exit 1; done
-      - run: node --test tests/*.test.cjs
+      - run: node --test tests/beat-analysis.test.cjs tests/beat-model.test.cjs tests/beat-ruler.test.cjs tests/beat-handoff.test.cjs
       - run: python3 android-test/test-qa-contract.py
   configuration:
     runs-on: ubuntu-latest
@@ -25,32 +25,18 @@ jobs:
       - name: Check exclusive QA secret
         env:
           BUNDLE: ${{ secrets.LYRICLAB_QA_SIGNING_BUNDLE }}
-          SOURCE: ${{ secrets.LYRICLAB_QA_SOURCE_READ_TOKEN }}
         run: |
           if [ -z "$BUNDLE" ]; then
             echo "::error::Configure LYRICLAB_QA_SIGNING_BUNDLE. No production key required."
             exit 1
           fi
-          if [ -z "$SOURCE" ]; then
-            echo "::error::Configure LYRICLAB_QA_SOURCE_READ_TOKEN (read-only access to the official source). No production key needed."
-            exit 1
-          fi
   build:
-    needs: [regression, configuration]
+    needs: regression
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          path: public
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: efgjfmanoh-del/LyricLab-EFG-APK-Oficial-
-          ref: 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
-          path: complete
-          token: ${{ secrets.LYRICLAB_QA_SOURCE_READ_TOKEN }}
-          persist-credentials: false
-          fetch-depth: 1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -58,53 +44,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-disabled: true
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: bash public/android-test/prepare-sdk.sh
-      - name: Overlay approved Beat Lab and run complete regression
+      - run: bash android-test/prepare-sdk.sh
+      - name: Full application regression
         run: |
           set -eu
-          test "$(git -C complete rev-parse HEAD)" = 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
           for f in beat-analysis.js beat-model.js beat-worker.js beat-ui.js; do
-            cp "public/src/$f" "complete/app/src/main/assets/$f"
+            cmp "src/$f" "app/src/main/assets/$f"
           done
-          cp public/tests/beat-ruler.test.cjs public/tests/beat-handoff.test.cjs complete/tests/
-          cd complete
-          if ! bash ../public/android-test/full-regression.sh >"$RUNNER_TEMP/full-regression.log" 2>&1; then
-            echo "::error::Complete regression failed; private source logs are not published."
-            exit 1
-          fi
-          echo "Complete regression passed."
-      - name: Apply QA identity and build full Android release
+          bash android-test/full-regression.sh
+      - name: Apply QA identity and build complete APK
         run: |
           set -eu
-          python3 public/android-test/patch-full-qa.py complete
-          cd complete
-          if ! gradle --no-daemon assembleRelease >"$RUNNER_TEMP/full-build.log" 2>&1; then
-            echo "::error::Complete Android build failed; private logs are not published."
-            exit 1
-          fi
+          python3 android-test/patch-full-qa.py .
+          gradle --no-daemon assembleRelease
           python3 - <<'PY'
           import pathlib,zipfile,json
           root=pathlib.Path('app/src/main/assets')
           with zipfile.ZipFile('app/build/outputs/apk/release/app-release-unsigned.apk') as z:
               for p in root.iterdir():
-                  if p.is_file(): assert z.read('assets/'+p.name)==p.read_bytes(), 'Asset mismatch'
+                  if p.is_file(): assert z.read('assets/'+p.name)==p.read_bytes(), str(p)
               for name in ['index.html','own-pt.json','OWN-PT-LICENSE.txt','voice.js','backup.js','beat-integration.js','beat-ui.js','pro.js','lexicon.js','studio.js']:
-                  assert 'assets/'+name in z.namelist(), 'Required asset missing'
+                  assert 'assets/'+name in z.namelist(), name
               assert len(json.loads(z.read('assets/own-pt.json'))['words'])>10000
           PY
-          cd ..
           mkdir -p checkpoint
-          cp complete/app/build/outputs/apk/release/app-release-unsigned.apk checkpoint/
+          cp app/build/outputs/apk/release/app-release-unsigned.apk checkpoint/
           (cd checkpoint && sha256sum app-release-unsigned.apk > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > checkpoint/COMMIT
           printf '%s\n' 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9' > checkpoint/BASE
-      - name: Clean temporary source and logs
-        if: always()
-        run: rm -rf complete "$RUNNER_TEMP/full-regression.log" "$RUNNER_TEMP/full-build.log"
       - uses: actions/upload-artifact@v4
         with:
           name: android-build-internal

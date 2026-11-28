@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: for f in src/*.js; do node --check "$f" || exit 1; done
-      - run: node --test tests/*.test.cjs
+      - run: node --test tests/beat-analysis.test.cjs tests/beat-model.test.cjs tests/beat-ruler.test.cjs tests/beat-handoff.test.cjs
   preview:
     needs: regression
     runs-on: ubuntu-latest

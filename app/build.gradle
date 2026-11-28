@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.lyriclab.efg'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.lyriclab.efg'
+        minSdk 26
+        targetSdk 34
+        versionCode 48
+        versionName '2.1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/launcherRes'))
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    androidTestImplementation 'androidx.test:runner:1.5.2'
+    androidTestImplementation 'androidx.test:core:1.5.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    implementation 'androidx.core:core:1.12.0'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'org.apache.poi:poi-scratchpad:5.2.5'
+}
+
+
+def launcherSource = layout.projectDirectory.file('branding/launcher-user-approved.webp.b64')
+def launcherOutput = layout.buildDirectory.file('generated/launcherRes/mipmap-xxxhdpi/lyriclab_approved.webp')
+def generateLauncherIcon = tasks.register('generateLauncherIcon') {
+    inputs.file(launcherSource)
+    outputs.file(launcherOutput)
+    doLast {
+        byte[] image = java.util.Base64.getMimeDecoder().decode(launcherSource.asFile.getText('UTF-8'))
+        String hash = java.security.MessageDigest.getInstance('SHA-256').digest(image).encodeHex().toString()
+        if (hash != '9b3624a3329e3d37faa61775d32b7f34fc615a339763bf87946bcf83e5da8f8b') {
+            throw new GradleException('Ícone aprovado corrompido')
+        }
+        File target = launcherOutput.get().asFile
+        target.parentFile.mkdirs()
+        target.bytes = image
+    }
+}
+tasks.configureEach {
+    if (name == 'preBuild' || (name.startsWith('merge') && name.endsWith('Resources'))) {
+        dependsOn(generateLauncherIcon)
+    }
+}

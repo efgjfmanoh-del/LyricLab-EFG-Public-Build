@@ -1,0 +1,1 @@
+'use strict';importScripts('beat-analysis.js');self.onmessage=e=>{try{self.postMessage({result:EFGBeat.analyze(e.data.pcm,e.data.sampleRate)});}catch(error){self.postMessage({error:String(error.message||error)});}};

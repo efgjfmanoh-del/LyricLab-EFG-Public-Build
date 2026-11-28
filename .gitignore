@@ -1,0 +1,13 @@
+**/build/
+.gradle/
+**/node_modules/
+local.properties
+*.jks
+*.keystore
+*.p12
+*SIGNING_BUNDLE*
+*.apk
+*.part
+own-pt-release.tar.gz
+app/src/main/assets/own-pt.json
+app/src/main/assets/OWN-PT-LICENSE.txt

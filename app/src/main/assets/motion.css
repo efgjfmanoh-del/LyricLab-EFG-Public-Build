@@ -1,0 +1,17 @@
+html[data-ll-motion="smooth"]{--ll-motion-time:280ms}html[data-ll-motion="reduced"]{--ll-motion-time:150ms}html[data-ll-motion="smooth"] :is(button,.chip,select,#toast,#bar,#nv,.card,progress),html[data-ll-motion="reduced"] :is(button,.chip,select,#toast,progress){transition:opacity var(--ll-motion-time) ease,background-color var(--ll-motion-time) ease,color var(--ll-motion-time) ease,border-color var(--ll-motion-time) ease,transform var(--ll-motion-time) ease}html[data-ll-motion="smooth"] :is(button,.chip):active{transform:scale(.97)}html[data-ll-motion="smooth"] :is(dialog[open],details[open]>:not(summary)){animation:ll-motion-enter 280ms ease-out}html[data-ll-motion="reduced"] dialog[open]{animation:ll-motion-enter 150ms ease-out}@keyframes ll-motion-enter{from{opacity:.7}to{opacity:1}}html[data-ll-motion="off"] *,html[data-ll-motion="off"] *::before,html[data-ll-motion="off"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+#ll-intro{display:none;position:fixed;inset:0;z-index:2147483647;background:var(--bg,#0b2530);color:var(--fg,#fff);align-items:center;justify-content:center;pointer-events:none}
+html.ll-intro-active #ll-intro{display:flex;visibility:visible;animation:ll-intro-out 400ms ease 2.4s forwards}
+html.ll-intro-active:not(.ll-booting) #ll-intro{pointer-events:auto}
+.ll-intro-mark{position:relative;width:max-content;max-width:90vw;padding:0;text-align:center;flex:none}
+.ll-intro-name{font-size:clamp(24px,7vw,40px);font-weight:750;white-space:nowrap;clip-path:inset(0 100% 0 0);animation:ll-write 1400ms cubic-bezier(.3,.1,.3,1) 200ms forwards}
+.ll-intro-line{height:3px;background:var(--bar,#5ab4ff);border-radius:4px;transform:scaleX(0);transform-origin:left;animation:ll-line 350ms ease-out 1600ms forwards}
+.ll-intro-pen{position:absolute;left:0;top:-22px;color:var(--bar,#5ab4ff);width:38px;animation:ll-pen 1750ms cubic-bezier(.3,.1,.3,1) 200ms forwards}
+.ll-intro-pen svg{width:38px;height:38px}
+@keyframes ll-write{to{clip-path:inset(0 0 0 0)}}@keyframes ll-line{to{transform:scaleX(1)}}@keyframes ll-pen{0%{left:0;opacity:0;transform:rotate(-12deg)}10%{opacity:1}80%{left:calc(100% - 19px);transform:rotate(-12deg)}100%{left:100%;opacity:0;transform:translateY(16px) rotate(8deg)}}@keyframes ll-intro-out{to{opacity:0;visibility:hidden}}
+html[data-ll-motion="off"] #ll-intro,html[data-ll-motion="reduced"] #ll-intro{display:none!important}
+html[data-ll-motion="smooth"] #md{animation:ll-motion-enter 280ms ease-out}
+html[data-ll-motion="smooth"] #v{view-transition-name:ll-page}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-old(ll-page){animation:ll-page-out 220ms ease-in both}
+::view-transition-new(ll-page){animation:ll-page-in 340ms cubic-bezier(.2,.7,.2,1) both}
+@keyframes ll-page-out{to{opacity:0;transform:translateX(-12px)}}@keyframes ll-page-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
