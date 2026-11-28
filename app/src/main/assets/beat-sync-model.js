@@ -140,5 +140,32 @@ function lyricGrammar(text){const lines=parse(text).verses.map(v=>v.text.toLower
 function chooseFileRecognition(text,m,free,guided,offset,duration,phrases){const f=recognizedFile(text,m,free,offset,duration,phrases);if(!parse(text).verses.length||!Array.isArray(guided)||!guided.length)return {...f,pass:'free'};const g=recognizedFile(text,m,guided.filter(p=>p.text!=='[unk]'),offset,duration,phrases),anchors=new Map(f.words.map(w=>[wordKey(w),w]));const common=g.words.filter(w=>anchors.has(wordKey(w))),agreed=common.filter(w=>Math.abs(w.start-anchors.get(wordKey(w)).start)<=.35);if(g.coverage>=f.coverage+.05&&agreed.length>=2&&agreed.length/common.length>=.7){const credible=g.words.filter(w=>anchors.has(wordKey(w))?Math.abs(w.start-anchors.get(wordKey(w)).start)<=.35:(w.confidence==null||w.confidence>=.35)&&phrases.some(p=>w.start>=offset+p.start-.10&&w.start<=offset+p.end+.10));const keys=new Set(credible.map(wordKey));const lines=g.lines.filter(q=>wordTokens(text).filter(w=>w.line===q.line).every(w=>keys.has(wordKey(w))));if(credible.length>f.words.length)return {...g,words:credible,lines,coverage:credible.length/wordTokens(text).length,pass:'guided'};}return {...f,pass:'free'};}
 function acousticOnset(samples,rate){if(!samples?.length||!finite(rate)||rate<=0)return null;const step=Math.max(1,Math.round(rate*.01)),rms=[];for(let i=0;i<samples.length;i+=step){let v=0;const n=Math.min(step,samples.length-i);for(let k=0;k<n;k++)v+=samples[i+k]*samples[i+k];rms.push(Math.sqrt(v/n));}if(rms.length<4)return null;const sorted=[...rms].sort((a,b)=>a-b),noise=sorted[Math.floor(sorted.length*.15)],peak=sorted[Math.floor(sorted.length*.95)],threshold=Math.max(.004,noise*3,peak*.045);if(peak<threshold)return null;for(let i=0;i<rms.length-2;i++)if(rms[i]>=threshold&&rms[i+1]>=threshold&&rms[i+2]>=threshold)return Math.round(i*step/rate*1000)/1000;return null;}
 function rulerTime(y,top,height,duration){if(![y,top,height,duration].every(finite)||height<=0||duration<=0)return null;return clamp((y-top)/height,0,1)*duration;}
-const api={structure,parse,timeline,assign,activeBar,timeLabel,musicKey,validGrid,mark,markerList,exportTiming,blocks,rangeMatches,bind,activeMarks,rulerTime,nextMarkerLabel,editVerse,moveRange,adjustMarker,sectionBlocks,placements,packBlocks,placeBlocks,unlockBlock,lockBlock,blockTime,vocalLines,setVocalLine,lockVocalLine,activeVocalLines,voicePhrases,suggestVocalLines,vocalExport,wordTokens,wordTimings,setWordTime,matchWordPrefix,wordExport,activeWord,wordKey,needleStarts,needleSections,needleTarget,writeNeedle,needleExport,correctLyricLine,recognizedFile,applyRecognizedFile,groupSelection,sectionColor,lyricGrammar,chooseFileRecognition,acousticOnset};if(typeof module==='object'&&module.exports)module.exports=api;else root.EFGSyncModel=api;
+
+/* Author-supplied lyrics: delimiters are metadata, never speech tokens. */
+function importMarkedLyric(raw){
+ const rows=String(raw??'').replace(/\r\n?/g,'\n').split('\n'),out=[];let title='',seq=0;
+ const kinds={'verso':'Verso','refrão':'Refrão','refr ao':'Refrão','refrao':'Refrão','intro':'Intro','pré-refrão':'Pré-refrão','pre-refrão':'Pré-refrão','pre-refrao':'Pré-refrão','ponte':'Ponte','outro':'Outro','final':'Outro'};
+ for(const line of rows){const v=line.trim(),theme=/^\\([^\\]+)\\$/.exec(v),head=/^\{([^{}]+)\}$/.exec(v);
+ if(theme){if(title&&title!==theme[1].trim())throw Error('Informe somente um tema.');title=theme[1].trim();continue;}
+ if(head){const q=/^(.+?)(?:\s+(\d+))?$/.exec(head[1].trim()),kind=kinds[q[1].toLowerCase()];if(!kind)throw Error('Estrutura desconhecida: '+head[1]);let label=kind;if(kind==='Verso'){const num=q[2]?Number(q[2]):seq+1;if(!Number.isSafeInteger(num)||num<1||num>999)throw Error('Número de verso inválido.');seq=Math.max(seq,num);label+=' '+num;}out.push('['+label+']');continue;}out.push(line);}
+ const text=out.join('\n').replace(/^\n+|\n+$/g,'');if(!parse(text).verses.length)throw Error('Adicione a letra cantada.');if(text.length>40000||wordTokens(text).length>3000||title.length>200)throw Error('Letra ou tema muito longo.');return {text,title};
+}
+function guidedFile(text,m,parts,offset,duration,phrases){
+ const result=recognizedFile(text,m,Array.isArray(parts)?parts.filter(p=>p.text!=='[unk]'):[],offset,duration,phrases);
+ // Preserve the author's lines even when the engine misses words; keep only evidenced boundaries.
+ const tokens=wordTokens(text),lines=[];
+ for(const v of parse(text).verses){const all=tokens.filter(q=>q.line===v.line),hit=result.words.filter(q=>q.line===v.line);if(!hit.length)continue;
+ const first=hit[0],last=hit[hit.length-1],start=first.word===0?first.start:null,end=last.word===all.length-1&&finite(last.end)?last.end:null;
+ if(start!=null){const next=result.words.find(w=>w.line>v.line)?.start;const limit=end==null?null:Math.min(end,next??Infinity);lines.push({line:v.line,text:v.text,start,...(limit!=null&&limit>start?{end:limit}:{})});}
+ }
+ return {...result,text,lines,pass:'guided-only'};
+}
+function importSyncBase(oldText,m,newText){
+ if(oldText===newText||!parse(oldText).verses.length)return m;
+ if(vocalLines(oldText,m).some(q=>q.locked)||placements(oldText,m).some(q=>q.locked))throw Error('Desbloqueie as linhas ou estruturas antes de substituir a letra.');
+ return {...m,wordTimings:[],vocalLines:[],vocalDrafts:[],blockPlacements:[],anchors:{},markers:markerList(m).map(q=>{const {lyricRange,...rest}=q;return rest;}),importTimingBackup:{text:oldText,wordTimings:m.wordTimings||[],vocalLines:m.vocalLines||[],vocalDrafts:m.vocalDrafts||[],blockPlacements:m.blockPlacements||[],anchors:m.anchors||{},markers:m.markers||[]}};
+}
+function lineWindow(text,m,t){const v=vocalLines(text,m).find(q=>t>=q.start&&t<q.end);if(v)return v;const w=activeWord(text,m,t);if(!w)return null;const words=wordTimings(text,m).filter(q=>q.line===w.line);return {line:w.line,start:words[0].start,end:words[words.length-1].end??w.start};}
+
+const api={importMarkedLyric,guidedFile,importSyncBase,lineWindow,structure,parse,timeline,assign,activeBar,timeLabel,musicKey,validGrid,mark,markerList,exportTiming,blocks,rangeMatches,bind,activeMarks,rulerTime,nextMarkerLabel,editVerse,moveRange,adjustMarker,sectionBlocks,placements,packBlocks,placeBlocks,unlockBlock,lockBlock,blockTime,vocalLines,setVocalLine,lockVocalLine,activeVocalLines,voicePhrases,suggestVocalLines,vocalExport,wordTokens,wordTimings,setWordTime,matchWordPrefix,wordExport,activeWord,wordKey,needleStarts,needleSections,needleTarget,writeNeedle,needleExport,correctLyricLine,recognizedFile,applyRecognizedFile,groupSelection,sectionColor,lyricGrammar,chooseFileRecognition,acousticOnset};if(typeof module==='object'&&module.exports)module.exports=api;else root.EFGSyncModel=api;
 })(globalThis);

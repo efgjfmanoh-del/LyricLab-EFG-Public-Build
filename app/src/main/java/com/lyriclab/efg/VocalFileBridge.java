@@ -25,12 +25,13 @@ public final class VocalFileBridge {
     private OutputStream output;
     private boolean running=false;
     private String grammar=null;
+    private boolean alignmentOnly=false;
     public VocalFileBridge(Activity a,WebView w){activity=a;web=w;}
     public void page(String url){local=HOME.equals(url);if(!local)cancelAll();}
     private boolean allowed(){return local&&!closed;}
     @JavascriptInterface public synchronized String begin(int id,int size){
         if(!allowed()||running||output!=null||size<=0||size>MAX||(size&1)!=0)return "Arquivo de voz inválido ou análise em andamento.";
-        try{session=id;expected=size;written=0;cancelled=false;grammar=null;pcm=File.createTempFile("vocal-", ".pcm",activity.getCacheDir());output=new BufferedOutputStream(new FileOutputStream(pcm));return "ok";}
+        try{session=id;expected=size;written=0;cancelled=false;grammar=null;alignmentOnly=false;pcm=File.createTempFile("vocal-", ".pcm",activity.getCacheDir());output=new BufferedOutputStream(new FileOutputStream(pcm));return "ok";}
         catch(Exception e){cleanup();return "Não foi possível preparar o arquivo de voz.";}
     }
     @JavascriptInterface public synchronized String append(int id,String chunk){
@@ -42,6 +43,10 @@ public final class VocalFileBridge {
         if(!allowed()||id!=session||output==null||json==null||json.length()>40000)return "ok";
         try{JSONArray phrases=new JSONArray(json);if(phrases.length()>1&&phrases.length()<=201)grammar=phrases.toString();}catch(Exception ignored){}
         return "ok";
+    }
+    @JavascriptInterface public synchronized String align(int id,String json){
+        if(!allowed()||id!=session||output==null||json==null||json.length()>40000)return "Letra inválida.";
+        try{JSONArray phrases=new JSONArray(json);if(phrases.length()<2||phrases.length()>201)return "Letra inválida.";grammar=phrases.toString();alignmentOnly=true;return "ok";}catch(Exception e){return "Letra inválida.";}
     }
     @JavascriptInterface public synchronized String finish(int id){
         if(!allowed()||id!=session||output==null||written!=expected)return "Áudio incompleto.";
@@ -88,8 +93,8 @@ public final class VocalFileBridge {
         try{send(id,"progress","Preparando reconhecimento local…");check();File path=model();check();
             JSONArray free,guided=new JSONArray();
             try(Model m=new Model(path.getAbsolutePath())){
-                free=decode(id,file,m,null,"Reconhecendo voz");
-                if(grammar!=null){check();try{guided=decode(id,file,m,grammar,"Conferindo com a letra");}catch(Exception ignored){check();}}
+                free=alignmentOnly?new JSONArray():decode(id,file,m,null,"Reconhecendo voz");
+                if(grammar!=null){check();if(alignmentOnly)guided=decode(id,file,m,grammar,"Alinhando letra pronta");else try{guided=decode(id,file,m,grammar,"Conferindo com a letra");}catch(Exception ignored){check();}}
             }
             check();send(id,"result",new JSONObject().put("free",free).put("guided",guided).toString());
         }catch(Throwable e){if(!cancelled&&!closed)send(id,"error","Não foi possível reconhecer o arquivo localmente. Confira o áudio e tente novamente.");}
