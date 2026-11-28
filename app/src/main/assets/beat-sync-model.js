@@ -167,5 +167,33 @@ function importSyncBase(oldText,m,newText){
 }
 function lineWindow(text,m,t){const v=vocalLines(text,m).find(q=>t>=q.start&&t<q.end);if(v)return v;const w=activeWord(text,m,t);if(!w)return null;const words=wordTimings(text,m).filter(q=>q.line===w.line);return {line:w.line,start:words[0].start,end:words[words.length-1].end??w.start};}
 
-const api={importMarkedLyric,guidedFile,importSyncBase,lineWindow,structure,parse,timeline,assign,activeBar,timeLabel,musicKey,validGrid,mark,markerList,exportTiming,blocks,rangeMatches,bind,activeMarks,rulerTime,nextMarkerLabel,editVerse,moveRange,adjustMarker,sectionBlocks,placements,packBlocks,placeBlocks,unlockBlock,lockBlock,blockTime,vocalLines,setVocalLine,lockVocalLine,activeVocalLines,voicePhrases,suggestVocalLines,vocalExport,wordTokens,wordTimings,setWordTime,matchWordPrefix,wordExport,activeWord,wordKey,needleStarts,needleSections,needleTarget,writeNeedle,needleExport,correctLyricLine,recognizedFile,applyRecognizedFile,groupSelection,sectionColor,lyricGrammar,chooseFileRecognition,acousticOnset};if(typeof module==='object'&&module.exports)module.exports=api;else root.EFGSyncModel=api;
+
+// Layout is in pixels only. Missing timestamps never become saved audio timings.
+function scoreGeometry(blocks,duration,minHeight){
+ const gap=12, anchors=[];let natural=0;
+ for(const b of blocks){if(finite(b.start))anchors.push({time:b.start,y:natural});for(const q of b.lines)if(finite(q.start))anchors.push({time:q.start,y:natural+q.offset});natural+=b.height+gap;}
+ let scale=Math.max(200,minHeight,natural)/duration;
+ for(let i=1;i<anchors.length;i++){const a=anchors[i-1],b=anchors[i],dt=b.time-a.time;if(dt>.001&&b.y>a.y)scale=Math.max(scale,(b.y-a.y+4)/dt);}
+ const railHeight=Math.min(500000,Math.ceil(scale*duration));scale=railHeight/duration;let bottom=0;
+ const cards=blocks.map(b=>{const first=b.lines.find(q=>finite(q.start)),wanted=finite(b.start)?b.start*scale:first?first.start*scale-first.offset:bottom;const top=Math.max(0,bottom,wanted);let shift=0;const lines=b.lines.map(q=>{const naturalTop=top+q.offset+shift;const add=finite(q.start)?Math.max(0,q.start*scale-naturalTop):0;shift+=add;return {line:q.line,margin:add,top:naturalTop+add};});const height=b.height+shift;bottom=top+height+gap;return {key:b.key,top,height,lines,start:finite(b.start)?b.start:first?first.start:Math.min(duration-.001,top/scale),span:Math.max(.001,height/scale)};});
+ return {railHeight,laneHeight:Math.max(railHeight,Math.ceil(bottom)),cards};
+}
+// A single active vocal line, selected by evidence. Word-only partial lines remain
+// active between their first and last evidenced words, but not beyond the next line.
+function playbackLine(text,m,t){
+ const intervals=vocalLines(text,m),words=wordTimings(text,m),starts=needleStarts(text,m),byLine=new Map();
+ for(const w of words){const a=byLine.get(w.line)||[];a.push(w);byLine.set(w.line,a);}
+ const candidates=[];
+ for(const v of intervals)if(t>=v.start&&t<v.end)candidates.push(v);
+ for(const [line,ws] of byLine){if(intervals.some(v=>v.line===line))continue;const first=ws[0],last=ws[ws.length-1],start=starts.find(v=>v.line===line)?.start??first.start;const next=starts.find(v=>v.line>line&&v.start>start)?.start??Infinity;const end=Math.min(next,finite(last.end)&&last.end>last.start?last.end:last.start);if(t>=start&&t<end)candidates.push({line,start,end});}
+ return candidates.sort((a,b)=>b.start-a.start||b.line-a.line)[0]??null;
+}
+function followScroll(needle,lineTop,lineBottom,current,viewport){
+ if(viewport<=0)return current;
+ const ideal=needle-viewport*.35, margin=Math.min(24,viewport*.1);
+ if(finite(lineTop)&&finite(lineBottom)){const low=lineBottom-viewport+margin,high=lineTop-margin;if(low<=high)return Math.max(0,Math.min(high,Math.max(low,ideal)));}
+ return Math.max(0,ideal);
+}
+
+const api={scoreGeometry,playbackLine,followScroll,importMarkedLyric,guidedFile,importSyncBase,lineWindow,structure,parse,timeline,assign,activeBar,timeLabel,musicKey,validGrid,mark,markerList,exportTiming,blocks,rangeMatches,bind,activeMarks,rulerTime,nextMarkerLabel,editVerse,moveRange,adjustMarker,sectionBlocks,placements,packBlocks,placeBlocks,unlockBlock,lockBlock,blockTime,vocalLines,setVocalLine,lockVocalLine,activeVocalLines,voicePhrases,suggestVocalLines,vocalExport,wordTokens,wordTimings,setWordTime,matchWordPrefix,wordExport,activeWord,wordKey,needleStarts,needleSections,needleTarget,writeNeedle,needleExport,correctLyricLine,recognizedFile,applyRecognizedFile,groupSelection,sectionColor,lyricGrammar,chooseFileRecognition,acousticOnset};if(typeof module==='object'&&module.exports)module.exports=api;else root.EFGSyncModel=api;
 })(globalThis);
