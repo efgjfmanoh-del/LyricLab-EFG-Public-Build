@@ -1,4 +1,4 @@
-name: LyricLab QA Android
+name: LyricLab QA Android - Complete
 on:
   push:
     branches: [main]
@@ -25,37 +25,86 @@ jobs:
       - name: Check exclusive QA secret
         env:
           BUNDLE: ${{ secrets.LYRICLAB_QA_SIGNING_BUNDLE }}
+          SOURCE: ${{ secrets.LYRICLAB_QA_SOURCE_READ_TOKEN }}
         run: |
           if [ -z "$BUNDLE" ]; then
             echo "::error::Configure LYRICLAB_QA_SIGNING_BUNDLE. No production key required."
             exit 1
           fi
+          if [ -z "$SOURCE" ]; then
+            echo "::error::Configure LYRICLAB_QA_SOURCE_READ_TOKEN (read-only access to the official source). No production key needed."
+            exit 1
+          fi
   build:
-    needs: regression
+    needs: [regression, configuration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: public
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: efgjfmanoh-del/LyricLab-EFG-APK-Oficial-
+          ref: 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
+          path: complete
+          token: ${{ secrets.LYRICLAB_QA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
-      - run: gradle -p android-test --no-daemon :app:assembleDebug
-      - name: Verify bundled assets and checkpoint
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash public/android-test/prepare-sdk.sh
+      - name: Overlay approved Beat Lab and run complete regression
         run: |
+          set -eu
+          test "$(git -C complete rev-parse HEAD)" = 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
+          for f in beat-analysis.js beat-model.js beat-worker.js beat-ui.js; do
+            cp "public/src/$f" "complete/app/src/main/assets/$f"
+          done
+          cp public/tests/beat-ruler.test.cjs public/tests/beat-handoff.test.cjs complete/tests/
+          cd complete
+          if ! bash ../public/android-test/full-regression.sh >"$RUNNER_TEMP/full-regression.log" 2>&1; then
+            echo "::error::Complete regression failed; private source logs are not published."
+            exit 1
+          fi
+          echo "Complete regression passed."
+      - name: Apply QA identity and build full Android release
+        run: |
+          set -eu
+          python3 public/android-test/patch-full-qa.py complete
+          cd complete
+          if ! gradle --no-daemon assembleRelease >"$RUNNER_TEMP/full-build.log" 2>&1; then
+            echo "::error::Complete Android build failed; private logs are not published."
+            exit 1
+          fi
           python3 - <<'PY'
-          import pathlib,zipfile
-          with zipfile.ZipFile('android-test/app/build/outputs/apk/debug/app-debug.apk') as z:
-              for p in [pathlib.Path('index.html'),*pathlib.Path('src').glob('*.js')]:
-                  assert z.read('assets/'+p.as_posix())==p.read_bytes(),str(p)
+          import pathlib,zipfile,json
+          root=pathlib.Path('app/src/main/assets')
+          with zipfile.ZipFile('app/build/outputs/apk/release/app-release-unsigned.apk') as z:
+              for p in root.iterdir():
+                  if p.is_file(): assert z.read('assets/'+p.name)==p.read_bytes(), 'Asset mismatch'
+              for name in ['index.html','own-pt.json','OWN-PT-LICENSE.txt','voice.js','backup.js','beat-integration.js','beat-ui.js','pro.js','lexicon.js','studio.js']:
+                  assert 'assets/'+name in z.namelist(), 'Required asset missing'
+              assert len(json.loads(z.read('assets/own-pt.json'))['words'])>10000
           PY
+          cd ..
           mkdir -p checkpoint
-          cp android-test/app/build/outputs/apk/debug/app-debug.apk checkpoint/
-          (cd checkpoint && sha256sum app-debug.apk > SHA256SUMS)
+          cp complete/app/build/outputs/apk/release/app-release-unsigned.apk checkpoint/
+          (cd checkpoint && sha256sum app-release-unsigned.apk > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > checkpoint/COMMIT
+          printf '%s\n' 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9' > checkpoint/BASE
+      - name: Clean temporary source and logs
+        if: always()
+        run: rm -rf complete "$RUNNER_TEMP/full-regression.log" "$RUNNER_TEMP/full-build.log"
       - uses: actions/upload-artifact@v4
         with:
           name: android-build-internal
@@ -76,9 +125,10 @@ jobs:
           set -eu
           test "$(cat checkpoint/COMMIT)" = "$GITHUB_SHA"
           (cd checkpoint && sha256sum -c SHA256SUMS)
-          mkdir -p android-test/app/build/outputs/apk/debug
-          cp checkpoint/app-debug.apk android-test/app/build/outputs/apk/debug/
-          sdkmanager "build-tools;35.0.0" >/dev/null
+          test "$(cat checkpoint/BASE)" = 'bcba4a0f0fa2af426bf8d8839fd758353b48a5d9'
+          mkdir -p android-test/app/build/outputs/apk/release
+          cp checkpoint/app-release-unsigned.apk android-test/app/build/outputs/apk/release/
+      - run: bash android-test/prepare-sdk.sh
       - name: Sign with QA certificate
         env:
           LYRICLAB_QA_SIGNING_BUNDLE: ${{ secrets.LYRICLAB_QA_SIGNING_BUNDLE }}
@@ -93,6 +143,7 @@ jobs:
           "$tools/aapt" dump badging qa/LyricLab-QA.apk > qa/badging.txt
           (cd qa && sha256sum LyricLab-QA.apk > SHA256SUMS.txt)
           python3 android-test/qa-manifest.py qa
+          jq -e '.versionCode == 101 and .versionName == "2.1.0"' qa/update.json >/dev/null
           printf '%s\n' "$GITHUB_SHA" > qa/COMMIT
       - uses: actions/upload-artifact@v4
         with:
@@ -131,7 +182,7 @@ jobs:
           else
             latest=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == true and (.tag_name | test("^qa-v[0-9]+$"))) | .tag_name | sub("^qa-v";"") | tonumber' | sort -n | tail -1)
             test "$code" -gt "${latest:-0}"
-            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --draft --title "LyricLab EFG Teste $version" --notes "Canal experimental independente. Beat Lab; não substitui o LyricLab oficial. Validação física pendente." update.json LyricLab-QA.apk SHA256SUMS.txt
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --draft --title "LyricLab EFG Teste $version" --notes "Canal experimental independente. Aplicativo completo com Beat Lab; não substitui o LyricLab oficial. Validação física pendente." update.json LyricLab-QA.apk SHA256SUMS.txt
             gh release edit "$tag" --draft=false --prerelease
           fi
           gh release view "$tag" --json url,isDraft,isPrerelease,assets

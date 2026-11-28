@@ -26,7 +26,7 @@ with zipfile.ZipFile(io.BytesIO(payload)) as archive:
 PY
 unset LYRICLAB_QA_SIGNING_BUNDLE
 signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-"$signer" sign --ks "$scratch/qa.p12" --ks-type PKCS12 --ks-key-alias lyriclab-qa --ks-pass "file:$scratch/store-pass.txt" --key-pass "file:$scratch/key-pass.txt" --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --v4-signing-enabled false --out android-test/qa-signed.apk android-test/app/build/outputs/apk/debug/app-debug.apk
+"$signer" sign --ks "$scratch/qa.p12" --ks-type PKCS12 --ks-key-alias lyriclab-qa --ks-pass "file:$scratch/store-pass.txt" --key-pass "file:$scratch/key-pass.txt" --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --v4-signing-enabled false --out android-test/qa-signed.apk android-test/app/build/outputs/apk/release/app-release-unsigned.apk
 "$signer" verify --verbose --print-certs android-test/qa-signed.apk > "$scratch/cert.txt"
 grep -Fx "Signer #1 certificate SHA-256 digest: 41e11a5e0087719f7fdf3f6854a68759a13a057c6d29a6c2e22be45f7f49dcee" "$scratch/cert.txt"
 echo 'Certificado QA permanente conferido; nenhum segredo publicado.'
