@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+ namespace 'com.lyriclab.efg.qa'
+ compileSdk 35
+ defaultConfig { applicationId 'com.lyriclab.efg.qa'; minSdk 26; targetSdk 35; versionCode 100; versionName '0.1.0' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/beatAssets'))
+}
+dependencies { implementation 'androidx.core:core:1.15.0'; implementation 'androidx.webkit:webkit:1.11.0' }
+def syncBeat = tasks.register('syncBeatAssets', Sync) {
+ from('../../index.html')
+ from('../../src') { into 'src' }
+ into(layout.buildDirectory.dir('generated/beatAssets'))
+}
+tasks.named('preBuild').configure { dependsOn(syncBeat) }
