@@ -34,9 +34,9 @@ async function reviewReturn(){
   if(!row||!(row.b instanceof Blob))throw Error('Instrumental original indisponível.');
   if(old.lastSentRevisionId!==o.parentRevisionId||!old.lastSentFingerprint||await fingerprint(makeManifest(l,row,text,{transferId:'',projectId:'',revisionId:''},bridge.sourcePackage()))!==old.lastSentFingerprint)throw Error('Conflito: composição alterada desde o envio. Nenhum dado sobrescrito; revisão preservada.');
   if(row.b.size!==o.assets.beat.sizeBytes||await digest(await row.b.arrayBuffer())!==o.assets.beat.sha256)throw Error('Instrumental divergente; revisão preservada.');
-  const next=returnMeta(o,old);
+  const next=returnMeta(o,old);next.lastAcknowledgedTransferId=old.lastTransferId;
   if(!confirm('Receber revisão do EFG Studio? A letra e os horários serão atualizados após confirmação. O instrumental e as gravações locais serão preservados.'))return;
-  if(cur===l.id&&!save()||l.beatSync!==old||l.x!==text)throw Error('A composição mudou durante a revisão.');
+  if((cur===l.id&&!save())||l.beatSync!==old||l.x!==text)throw Error('A composição mudou durante a revisão.');
   if(!op(l.id)||!snap(1))throw Error('Não foi possível salvar a versão anterior.');
   const tx=document.getElementById('tx'),tt=document.getElementById('tt'),priorTitle=l.t;
   if(!tx||!tt)throw Error('Editor indisponível.');
@@ -46,14 +46,15 @@ async function reviewReturn(){
   ok(bridge.acceptReturn(o.transferId));root.LyricBeatSync?.mount(true);toast('Revisão do Studio importada e confirmada.');
  }catch(e){toast(String(e.message||e));}finally{reviewing=false;}
 }
-function receiptStatus(){const b=root.EfgConnectNative;if(!b?.receipt)return;let changed=false;for(const l of lt){const m=l.beatSync;if(m?.lastTransferId&&m.revisionId!==m.lastSentRevisionId&&b.receipt(m.lastTransferId)){m.revisionId=m.lastSentRevisionId;changed=true;}}if(changed&&S('ll',lt))toast('EFG Studio confirmou a importação.');}
+function receiptStatus(){const b=root.EfgConnectNative;if(!b?.receipt)return;const changed=[];for(const l of lt){const m=l.beatSync;if(m?.lastTransferId&&m.lastAcknowledgedTransferId!==m.lastTransferId&&b.receipt(m.lastTransferId)){changed.push([l,m]);l.beatSync={...m,revisionId:m.lastSentRevisionId,lastAcknowledgedTransferId:m.lastTransferId};}}if(changed.length){if(S('ll',lt))toast('EFG Studio confirmou a importação.');else for(const [l,old] of changed)l.beatSync=old;}}
 function base64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
 function ok(response){if(response!=='ok')throw Error(response||'Ponte Android indisponível.');}
 async function send(l,row,text){const bridge=root.EfgConnectNative;if(!bridge)throw Error('Envio direto disponível no aplicativo Android.');if(cur!==l.id||!save()||!snap(1))throw Error('Salve a composição antes de enviar.');
  const ids={transferId:crypto.randomUUID(),projectId:l.beatSync.projectId||crypto.randomUUID(),revisionId:crypto.randomUUID()},manifest=makeManifest(l,row,text,ids,bridge.sourcePackage());const meta=l.beatSync;let begun=false;
  try{ok(bridge.begin(JSON.stringify(manifest)));begun=true;toast('Preparando projeto para o EFG Studio…');for(let i=0;i<row.b.size;i+=196608){const part=new Uint8Array(await row.b.slice(i,i+196608).arrayBuffer());if(cur!==l.id||l.beatSync!==meta||document.getElementById('tx')?.value!==text)throw Error('A composição mudou durante o envio; tente novamente.');ok(bridge.append(base64(part)));await new Promise(resolve=>setTimeout(resolve,0));}
- ok(bridge.finish());begun=false;
- const old=l.beatSync;l.beatSync={...old,projectId:ids.projectId,lastSentRevisionId:ids.revisionId,lastTransferId:ids.transferId,lastSentFingerprint:await fingerprint(manifest)};if(!S('ll',lt))l.beatSync=old;toast('Projeto preparado. Confirme a importação no EFG Studio.');
+ const baseline=await fingerprint(manifest);if(cur!==l.id||l.beatSync!==meta||document.getElementById('tx')?.value!==text)throw Error('A composição mudou durante o envio.');
+ const old=l.beatSync;l.beatSync={...old,projectId:ids.projectId,lastSentRevisionId:ids.revisionId,lastTransferId:ids.transferId,lastSentFingerprint:baseline};if(!S('ll',lt)){l.beatSync=old;throw Error('Não foi possível salvar a revisão antes do envio.');}
+ try{ok(bridge.finish());begun=false;}catch(e){l.beatSync=old;S('ll',lt);throw e;}toast('Projeto preparado. Confirme a importação no EFG Studio.');
  }finally{if(begun)bridge.abort();}
 }
 const api={makeManifest,send,returnMeta,snapshot,reviewReturn};if(typeof module==='object'&&module.exports)module.exports=api;else{root.LyricConnect=api;document.addEventListener('visibilitychange',()=>{if(!document.hidden){receiptStatus();reviewReturn();}});setTimeout(()=>{receiptStatus();reviewReturn();},1000);}
