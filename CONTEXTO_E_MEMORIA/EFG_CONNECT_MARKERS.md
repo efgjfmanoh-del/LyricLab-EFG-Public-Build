@@ -3,3 +3,6 @@ Mantém ação com.efg.connect.action.IMPORT_PROJECT, MIME application/vnd.efg.m
 
 ## Extensão aditiva QA 2.1.2 — separação do flow e grade
 A grade não determina o flow. bars pode conter todos os compassos vazios; freeLyrics é canônico. markers[].lyricRange é opcional, {firstLine,lastLine,text}, índices de linha zero-based inclusivos em freeLyrics, snapshot literal com quebras; usar apenas se conferir exatamente, caso contrário manter tempos e pedir reconciliação. Sem range válido não atribuir verso automaticamente. Intervalos start/end independentes; sem fim, não inferir duração. Importador Studio deve preservar ranges, letras não mapeadas e permitir associação manual. Não interpretar vazio em bars como ausência de letra.
+
+## Extensão aditiva QA 2.1.6
+blockPlacements opcional no manifest: [{key,label,startSeconds,locked,confirmed,lyricRange:{firstLine,lastLine,text}}]. startSeconds absoluto em segundos, precisão milissegundo, locked boolean, confirmed boolean. Preservar bloqueios, não alterar início bloqueado durante ripple. confirmed=false é encaixe provisório, não início vocal confirmado. Não inventar duração a partir de altura do cartão. freeLyrics continua canônico; preservar campos desconhecidos. Aplicar somente às seções explicitamente identificadas. Recepção/retorno Studio ainda requer atualização e validação conjunta.

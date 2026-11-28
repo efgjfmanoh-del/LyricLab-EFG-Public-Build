@@ -8,7 +8,7 @@ def modify(path, replacements):
   if s.count(old)!=1: raise RuntimeError("QA patch anchor mismatch: "+str(path))
   s=s.replace(old,new)
  p.write_text(s,encoding='utf-8')
-modify("app/build.gradle",[("applicationId 'com.lyriclab.efg'","applicationId 'com.lyriclab.efg.qa'"),("versionCode 48","versionCode 106"),("versionName '2.1.0'","versionName '2.1.5'")])
+modify("app/build.gradle",[("applicationId 'com.lyriclab.efg'","applicationId 'com.lyriclab.efg.qa'"),("versionCode 48","versionCode 107"),("versionName '2.1.0'","versionName '2.1.6'")])
 modify("app/src/main/AndroidManifest.xml",[('android:label="LyricLab"','android:label="LyricLab | EFG Teste"'),('android:allowBackup="true"','android:allowBackup="false"')])
 path="app/src/main/java/com/lyriclab/efg/UpdateManager.java"
 p=root/path;s=p.read_text(encoding='utf-8')
