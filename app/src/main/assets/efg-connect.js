@@ -32,9 +32,9 @@ async function reviewReturn(){
   if(cur===l.id&&!save())throw Error('Salve a composição primeiro.');
   const old=l.beatSync,text=l.x||'',row=(await tkAll()).find(x=>x.id===old.refId&&x.lid===l.id&&x.kind==='reference');
   if(!row||!(row.b instanceof Blob))throw Error('Instrumental original indisponível.');
-  if(old.lastSentRevisionId!==o.parentRevisionId||!old.lastSentFingerprint||await fingerprint(makeManifest(l,row,text,{transferId:'',projectId:'',revisionId:''},bridge.sourcePackage()))!==old.lastSentFingerprint)throw Error('Conflito: composição alterada desde o envio. Nenhum dado sobrescrito; revisão preservada.');
+  if((old.connectBaseRevisionId||old.lastSentRevisionId)!==o.parentRevisionId||!(old.connectBaseFingerprint||old.lastSentFingerprint)||await fingerprint(makeManifest(l,row,text,{transferId:'',projectId:'',revisionId:''},bridge.sourcePackage()))!==(old.connectBaseFingerprint||old.lastSentFingerprint))throw Error('Conflito: composição alterada desde o envio. Nenhum dado sobrescrito; revisão preservada.');
   if(row.b.size!==o.assets.beat.sizeBytes||await digest(await row.b.arrayBuffer())!==o.assets.beat.sha256)throw Error('Instrumental divergente; revisão preservada.');
-  const next=returnMeta(o,old);next.lastAcknowledgedTransferId=old.lastTransferId;
+  const next=returnMeta(o,old);next.lastAcknowledgedTransferId=old.lastTransferId;next.connectBaseRevisionId=o.revisionId;next.connectBaseFingerprint=await fingerprint(makeManifest({...l,t:o.title,beatSync:next},row,o.freeLyrics,{transferId:'',projectId:'',revisionId:''},bridge.sourcePackage()));
   if(!confirm('Receber revisão do EFG Studio? A letra e os horários serão atualizados após confirmação. O instrumental e as gravações locais serão preservados.'))return;
   if((cur===l.id&&!save())||l.beatSync!==old||l.x!==text)throw Error('A composição mudou durante a revisão.');
   if(!op(l.id)||!snap(1))throw Error('Não foi possível salvar a versão anterior.');
@@ -53,7 +53,7 @@ async function send(l,row,text){const bridge=root.EfgConnectNative;if(!bridge)th
  const ids={transferId:crypto.randomUUID(),projectId:l.beatSync.projectId||crypto.randomUUID(),revisionId:crypto.randomUUID()},manifest=makeManifest(l,row,text,ids,bridge.sourcePackage());const meta=l.beatSync;let begun=false;
  try{ok(bridge.begin(JSON.stringify(manifest)));begun=true;toast('Preparando projeto para o EFG Studio…');for(let i=0;i<row.b.size;i+=196608){const part=new Uint8Array(await row.b.slice(i,i+196608).arrayBuffer());if(cur!==l.id||l.beatSync!==meta||document.getElementById('tx')?.value!==text)throw Error('A composição mudou durante o envio; tente novamente.');ok(bridge.append(base64(part)));await new Promise(resolve=>setTimeout(resolve,0));}
  const baseline=await fingerprint(manifest);if(cur!==l.id||l.beatSync!==meta||document.getElementById('tx')?.value!==text)throw Error('A composição mudou durante o envio.');
- const old=l.beatSync;l.beatSync={...old,projectId:ids.projectId,lastSentRevisionId:ids.revisionId,lastTransferId:ids.transferId,lastSentFingerprint:baseline};if(!S('ll',lt)){l.beatSync=old;throw Error('Não foi possível salvar a revisão antes do envio.');}
+ const old=l.beatSync;l.beatSync={...old,projectId:ids.projectId,lastSentRevisionId:ids.revisionId,lastTransferId:ids.transferId,lastSentFingerprint:baseline,connectBaseRevisionId:ids.revisionId,connectBaseFingerprint:baseline};if(!S('ll',lt)){l.beatSync=old;throw Error('Não foi possível salvar a revisão antes do envio.');}
  try{ok(bridge.finish());begun=false;}catch(e){l.beatSync=old;S('ll',lt);throw e;}toast('Projeto preparado. Confirme a importação no EFG Studio.');
  }finally{if(begun)bridge.abort();}
 }
