@@ -55,6 +55,8 @@ jobs:
             cmp "src/$f" "app/src/main/assets/$f"
           done
           bash android-test/full-regression.sh
+      - name: Prepare verified Portuguese recognition model
+        run: bash android-test/prepare-vocal-model.sh
       - name: Apply QA identity and build complete APK
         run: |
           set -eu
@@ -69,6 +71,11 @@ jobs:
               for name in ['index.html','own-pt.json','OWN-PT-LICENSE.txt','voice.js','backup.js','beat-integration.js','beat-ui.js','pro.js','lexicon.js','studio.js']:
                   assert 'assets/'+name in z.namelist(), name
               assert len(json.loads(z.read('assets/own-pt.json'))['words'])>10000
+              import hashlib
+              assert hashlib.sha256(z.read('assets/vosk-model-small-pt-0.3.zip')).hexdigest()=='6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7'
+              assert any(n.endswith('/libvosk.so') for n in z.namelist())
+              assert 'lib/arm64-v8a/libvosk.so' in z.namelist()
+              assert pathlib.Path('app/build/outputs/apk/release/app-release-unsigned.apk').stat().st_size < 150*1024*1024
           PY
           mkdir -p checkpoint
           cp app/build/outputs/apk/release/app-release-unsigned.apk checkpoint/
@@ -113,7 +120,7 @@ jobs:
           "$tools/aapt" dump badging qa/LyricLab-QA.apk > qa/badging.txt
           (cd qa && sha256sum LyricLab-QA.apk > SHA256SUMS.txt)
           python3 android-test/qa-manifest.py qa
-          jq -e '.versionCode == 110 and .versionName == "2.1.9"' qa/update.json >/dev/null
+          jq -e '.versionCode == 111 and .versionName == "2.1.10"' qa/update.json >/dev/null
           printf '%s\n' "$GITHUB_SHA" > qa/COMMIT
       - uses: actions/upload-artifact@v4
         with:

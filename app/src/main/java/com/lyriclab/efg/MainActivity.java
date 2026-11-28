@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private UpdateManager updater;
     private LyricVoice voice;
+    private VocalFileBridge vocalFile;
     private ArchiveBridge archive;
     private VaultBridge vault;
     private EfgConnectBridge connectBridge;
@@ -97,6 +98,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(updater, "LyricUpdater");
         voice = new LyricVoice(this, web);
         web.addJavascriptInterface(voice, "LyricVoice");
+        vocalFile = new VocalFileBridge(this, web);
+        web.addJavascriptInterface(vocalFile, "LyricVocalFile");
         archive = new ArchiveBridge(this, web);
         web.addJavascriptInterface(archive, "LyricArchiveNative");
         vault = new VaultBridge(this, web);
@@ -166,6 +169,7 @@ public class MainActivity extends Activity {
         }, "LyricDoc");
 
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) { if (vocalFile != null) vocalFile.page(url); super.onPageFinished(view,url); }
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri u=request.getUrl();
@@ -357,6 +361,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (updater != null) updater.close();
         if (voice != null) voice.close();
+        if (vocalFile != null) vocalFile.close();
         if (archive != null) archive.close();
         if (vault != null) vault.close();
         if (connectBridge != null) connectBridge.close();

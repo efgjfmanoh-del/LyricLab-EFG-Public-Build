@@ -1,0 +1,6 @@
+LyricLab | EFG — reconhecimento local de arquivo de voz
+Vosk API 0.3.75, Apache License 2.0: https://github.com/alphacep/vosk-api
+Modelo vosk-model-small-pt-0.3, Apache License 2.0: https://alphacephei.com/vosk/models
+JNA 5.18.1, Apache License 2.0 ou LGPL 2.1: https://github.com/java-native-access/jna
+Texto da licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Modelo original sem alteração, SHA-256: 6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7

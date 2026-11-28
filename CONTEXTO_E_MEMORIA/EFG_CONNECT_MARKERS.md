@@ -15,3 +15,6 @@ wordTimings opcional: [{line,word,text,lineText,startSeconds,source}], índices 
 
 ## QA 2.1.9 — escrita na agulha
 lineStarts opcional [{line,text,startSeconds}] para linhas com início explícito ainda sem fim confirmado (vocalLines permanece separado). Índice zero-based, texto literal, tempo absoluto em segundos, precisão de armazenamento 1 ms. Não fabricar endSeconds, preservar posições e vínculos ao inserir novas linhas, reindexar os índices canônicos. Retorno Studio ainda pendente de validação.
+
+## QA 2.1.10
+Importação de voz isolada em armazenamento local, sem adicionar novo beat. Reconhecimento de arquivo por Vosk gera wordTimings/lineStarts/vocalLines já existentes; resultado revisado e aplicado sem sobrescrever horários anteriores. Edição direta no cartão conserva intervalos e cadeados; palavras modificadas precisam de nova sincronização. Arquivo de voz fica no Estúdio como gravação, não é transmitido pelo contrato v1.
