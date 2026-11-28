@@ -26,3 +26,5 @@ node --test tests/workshop-regression.cjs
 npm install --no-save --no-package-lock jsdom@26.1.0 docx@9.5.1
 node --test tests/choice-regression.cjs tests/importers.test.cjs tests/compact-regression.cjs tests/pro-regression.cjs tests/studio-regression.cjs tests/evolution-regression.cjs
 python3 scripts/bundle-own-pt.py
+
+node --test tests/beat-fixed-layout.test.cjs

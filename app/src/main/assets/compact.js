@@ -108,7 +108,7 @@ const style=document.createElement('style');style.textContent="\n.ll-compact{box
 function subKey(){return tab==='dic'?ds:tab==='acad'?ak:tab==='lab'?lb||'':''}
 function applyStudio(){studio(document,stateFor(context(tab,cur,subKey())),Boolean(mt),Boolean(rc||recStarting||recFinishing))}
 function apply(){arrange(document,tab,cur,subKey());applyStudio();accessibleControls(document)}
-const oldDraw=draw;draw=function(){const v=document.getElementById('v');if(v)delete v.dataset.compactHeadings;oldDraw();apply()};apply();
+const oldDraw=draw;draw=function(){const v=document.getElementById('v');if(v)delete v.dataset.compactHeadings;oldDraw();apply();window.LyricBeatSync?.layout?.()};apply();
 const oldStudio=stDraw;stDraw=function(){oldStudio();applyStudio();accessibleControls(document)};
 const oldAnalysis=root.lyricRefineAnalysis;root.lyricRefineAnalysis=function(){oldAnalysis?.();analysis(document,document.getElementById('ap'),stateFor(context('edit',cur,'')))};
 })(typeof window==='object'?window:null);
