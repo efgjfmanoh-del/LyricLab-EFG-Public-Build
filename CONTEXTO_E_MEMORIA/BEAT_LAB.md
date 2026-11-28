@@ -1,0 +1,2 @@
+# Checkpoint Beat Lab
+Base independente pública; sem histórico privado. Motor DSP heurístico, worker e prévia vertical por compasso. Primeiro algoritmo falhou em 90 BPM; substituído por detecção de transientes e coerência de fase. Regressão sintética: 70/90/110/140/160 BPM, C major, A minor, silêncio e grade. Sem benchmark físico ou corpus real. Próximos: corpus licenciado, persistência áudio/letra, waveform, downbeat, revisão física, integração privada e APK assinado com gates. Nenhuma publicação oficial. Não introduzir credenciais.

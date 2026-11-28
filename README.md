@@ -1,1 +1,2 @@
-# LyricLab-EFG-Public-Build
+# LyricLab | EFG — Beat Lab
+Prévia pública independente. Servir via HTTP local ou hospedagem estática; file:// pode impedir Web Worker. Importa áudio local, estima BPM e tonalidade via DSP, ajuste manual, grade, edição por compasso, loop e exportação JSON. Nada é enviado a servidor. Analisa primeiros 180 s; formatos dependem do decoder. 4/4 sugerido, não detectado. Scores heurísticos não são probabilidades. Sem APK, assinatura, persistência de áudio ou integração oficial. Não contém código privado, chaves ou credenciais. Execute `node --test tests/*.test.cjs`.

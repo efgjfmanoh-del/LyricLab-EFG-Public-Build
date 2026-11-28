@@ -1,0 +1,35 @@
+name: Beat Lab CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/beat-analysis.js && node --check src/beat-worker.js && node --check src/preview.js
+      - run: node --test tests/*.test.cjs
+  preview:
+    needs: regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package preview
+        run: |
+          mkdir -p dist/src
+          cp index.html dist/
+          cp src/*.js dist/src/
+          cd dist
+          sha256sum index.html src/*.js > SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beat-lab-preview
+          path: dist/
+          retention-days: 7
