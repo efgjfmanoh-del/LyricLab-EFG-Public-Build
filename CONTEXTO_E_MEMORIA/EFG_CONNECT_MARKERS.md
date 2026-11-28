@@ -12,3 +12,6 @@ vocalLines opcional: [{line,text,startSeconds,endSeconds,source,locked}]; line �
 
 ## QA 2.1.8
 wordTimings opcional: [{line,word,text,lineText,startSeconds,source}], índices zero-based da linha em freeLyrics e token não branco dentro da linha, snapshot literal. Início absoluto em segundos, fonte manual ou recognition (estimativa do reconhecimento local); não inferir fim. Preservar ao importar e devolver, sem sobrescrever checkpoints automaticamente.
+
+## QA 2.1.9 — escrita na agulha
+lineStarts opcional [{line,text,startSeconds}] para linhas com início explícito ainda sem fim confirmado (vocalLines permanece separado). Índice zero-based, texto literal, tempo absoluto em segundos, precisão de armazenamento 1 ms. Não fabricar endSeconds, preservar posições e vínculos ao inserir novas linhas, reindexar os índices canônicos. Retorno Studio ainda pendente de validação.
