@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private LyricVoice voice;
     private ArchiveBridge archive;
     private VaultBridge vault;
+    private EfgConnectBridge connectBridge;
     private String pendingBackup;
     private String pendingMime;
     private static final int REQ_BACKUP = 13;
@@ -100,6 +101,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(archive, "LyricArchiveNative");
         vault = new VaultBridge(this, web);
         web.addJavascriptInterface(vault, "LyricVaultNative");
+        connectBridge = new EfgConnectBridge(this, web);
+        web.addJavascriptInterface(connectBridge, "EfgConnectNative");
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -356,6 +359,7 @@ public class MainActivity extends Activity {
         if (voice != null) voice.close();
         if (archive != null) archive.close();
         if (vault != null) vault.close();
+        if (connectBridge != null) connectBridge.close();
         super.onDestroy();
     }
 

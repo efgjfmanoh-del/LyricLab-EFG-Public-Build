@@ -7,7 +7,7 @@ mkdir -p "$RUNNER_TEMP/offline-test"
 javac -d "$RUNNER_TEMP/offline-test" app/src/main/java/com/lyriclab/efg/OfflinePolicy.java app/src/main/java/com/lyriclab/efg/ExportPolicy.java tests/OfflineExportTest.java
 java -cp "$RUNNER_TEMP/offline-test" com.lyriclab.efg.OfflineExportTest
 node tests/offline-export-regression.cjs
-node --test tests/verse-profile-regression.cjs tests/beat-lab-regression.cjs tests/beat-ruler.test.cjs tests/beat-handoff.test.cjs
+node --test tests/verse-profile-regression.cjs tests/beat-lab-regression.cjs tests/beat-ruler.test.cjs tests/beat-handoff.test.cjs tests/beat-sync-model.test.cjs tests/efg-connect.test.cjs
 for f in app/src/main/assets/beat-*.js; do node --check "$f" || exit 1; done
 node tests/motion-regression.cjs
 node --test tests/startup-regression.cjs

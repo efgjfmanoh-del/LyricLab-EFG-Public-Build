@@ -1,0 +1,1 @@
+'use strict';importScripts('beat-analysis.js','beat-sync-model.js');self.onmessage=e=>{try{const {pcm,sampleRate}=e.data,r=EFGBeat.analyze(pcm,sampleRate);self.postMessage({result:{...r,structure:EFGSyncModel.structure(pcm,sampleRate,r.tempo)}});}catch(error){self.postMessage({error:String(error.message||error)});}};

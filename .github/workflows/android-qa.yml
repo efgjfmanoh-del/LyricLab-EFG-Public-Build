@@ -113,7 +113,7 @@ jobs:
           "$tools/aapt" dump badging qa/LyricLab-QA.apk > qa/badging.txt
           (cd qa && sha256sum LyricLab-QA.apk > SHA256SUMS.txt)
           python3 android-test/qa-manifest.py qa
-          jq -e '.versionCode == 101 and .versionName == "2.1.0"' qa/update.json >/dev/null
+          jq -e '.versionCode == 102 and .versionName == "2.1.1"' qa/update.json >/dev/null
           printf '%s\n' "$GITHUB_SHA" > qa/COMMIT
       - uses: actions/upload-artifact@v4
         with:
