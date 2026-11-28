@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check src/beat-analysis.js && node --check src/beat-worker.js && node --check src/preview.js
+      - run: for f in src/*.js; do node --check "$f" || exit 1; done
       - run: node --test tests/*.test.cjs
   preview:
     needs: regression
